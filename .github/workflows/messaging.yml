@@ -60,8 +60,13 @@ jobs:
           PLAIT_BRANCH: ${{ inputs.plait_branch || 'plaitos' }}
         run: |
           set +e
-          scripts/messaging.sh "$RUNNER_TEMP/out"
-          code=$?
+          for attempt in 1 2 3; do
+            scripts/messaging.sh "$RUNNER_TEMP/out"
+            code=$?
+            # 0 built; 10 the commits no longer apply (retrying cannot help); anything else may be a network error
+            [ "$code" = 0 ] || [ "$code" = 10 ] || { echo "attempt $attempt failed ($code)"; sleep 60; continue; }
+            break
+          done
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" = 0 ] || [ "$code" = 10 ] || exit "$code"
           exit 0

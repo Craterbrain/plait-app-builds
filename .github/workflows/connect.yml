@@ -53,7 +53,12 @@ jobs:
         env:
           WORK: ${{ runner.temp }}/work
           PLAIT_BRANCH: ${{ inputs.plait_branch || 'plait' }}
-        run: scripts/connect.sh "$RUNNER_TEMP/out"
+        run: |
+          for attempt in 1 2 3; do
+            scripts/connect.sh "$RUNNER_TEMP/out" && exit 0
+            echo "attempt $attempt failed"; sleep 60       # Maven Central rate-limits shared runners now and then
+          done
+          exit 1
 
       - name: Publish the release
         if: github.event_name == 'schedule' || inputs.publish

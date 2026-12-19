@@ -24,7 +24,7 @@ PY
 )
 cp "$APK" "$OUT/PlaitMessaging.apk"
 mkdir -p "$OUT/patches"; git format-patch -q -N -o "$OUT/patches" "$UP..HEAD"
-"$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$OUT/PlaitMessaging.apk" | sed -n 's/^package: name=.\([^ ]*\). versionCode=.\([0-9]*\). versionName=.\([^ ]*\)..*/package \1 versionCode \2 versionName \3/p' > "$OUT/package.txt" || true
+"$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)" dump badging "$OUT/PlaitMessaging.apk" | sed -n 's/^package: name=.\([^ ]*\). versionCode=.\([0-9]*\). versionName=.\([^ ]*\)..*/package \1 versionCode \2 versionName \3/p' > "$OUT/package.txt" || true
 {
   echo "GrapheneOS Messaging commit: $UP"
   echo "Plait branch:                plaitos at $PLAIT (commits: $N, based on $BASE)"
