@@ -11,10 +11,7 @@ UPSTREAM_URL=https://github.com/KDE/kdeconnect-android.git UPSTREAM_MAIN=master 
 PLAIT_URL=https://github.com/Craterbrain/kdeconnect-android.git PLAIT_BRANCH="${PLAIT_BRANCH:-plait}" NO_REBASE=1 "$HERE/rebase.sh" "$WORK"
 . "$WORK/state.env"
 # Plait Design, next to the app: includeBuild("../plait-design")
-DESIGN_URL=${DESIGN_URL:-https://github.com/Craterbrain/plait-os-patches.git}
-git clone -q --depth 1 "$DESIGN_URL" "$WORK/patches-repo"
-cp -r "$WORK/patches-repo/apps/plait-design" "$WORK/plait-design"
-DESIGN_COMMIT=$(git -C "$WORK/patches-repo" rev-parse HEAD)
+DESIGN_COMMIT=$("$HERE/design.sh" "$WORK")
 cd "$WORK/src"
 ./gradlew -q --no-daemon assembleRelease
 APK=$(python3 - build/outputs/apk/release <<'PY'
