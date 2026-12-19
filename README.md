@@ -55,3 +55,29 @@ The system tunnels (Tailscale) are built the same way in
 ## Licence
 
 The scripts and workflows here: 0BSD (`LICENSE`).
+
+## Preview the Messages redesign locally
+
+The optional helper uses a sibling `plait-messaging` checkout (override with `MESSAGING_SRC`) and the six commits on the local `plaitos` branch. Configure `origin` for GrapheneOS/Messaging and `fork` for Craterbrain/Messaging. It does not fetch, publish or change the release branch. The weekly job continues to use the fork's published history.
+
+```sh
+git -C ../plait-messaging fetch origin main
+scripts/replay-messaging.sh ../messages-review origin/main full
+cd ../messages-review
+git submodule update --init --recursive
+PLAIT_DESIGN_SRC="$PWD/../plait-design" ./gradlew :app:testDebugUnitTest
+```
+
+Use a new directory for each comparison. All modes apply the design build setup, screen styling and local version override. Review the version code against the last released APK before shipping.
+
+| Mode | Additional functionality |
+| --- | --- |
+| `style` | Upstream composer and features only |
+| `sheet` | Plait attachment sheet, camera, files, location and notes |
+| `no-media` | Sheet plus scheduling, without Plait GIF and sticker pickers or selfie capture |
+| `no-schedule` | Sheet plus Plait media, without the scheduled-send implementation |
+| `full` | All six commits |
+
+When upstream adds equivalent functionality, compare the reduced variant with full. Check the actual feature, including older data and failure cases. For scheduling, account for queued messages, existing alarms, reboot and SIM selection. Adapt the existing Plait controls to the upstream action, then remove redundant code and resources. Check screenshots and tests before promotion.
+
+The script checks commit subjects and order before selecting layers. Check that your local branch is current. Use `PLAIT_STACK=fork/plaitos` after fetching the fork to preview the published stack instead. Keep follow-up changes in the relevant commit or update the layer map. Resolve conflicts inside the detached worktree and continue the cherry-pick there. Save wanted changes with `git switch -c NAME` in that worktree. Remove disposable clean previews with `git worktree remove PATH` from the Messaging checkout.
