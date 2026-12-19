@@ -10,6 +10,9 @@ on:
       upstream_ref:
         description: "Upstream branch, tag or commit to rebase onto"
         default: main
+      plait_branch:
+        description: "Branch of the fork that holds the Plait commits (to build a candidate branch)"
+        default: ""
       publish:
         description: "Publish a release when the build succeeds"
         type: boolean
@@ -54,6 +57,7 @@ jobs:
         env:
           UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
           WORK: ${{ runner.temp }}/work
+          PLAIT_BRANCH: ${{ inputs.plait_branch || 'plaitos' }}
         run: |
           set +e
           scripts/messaging.sh "$RUNNER_TEMP/out"

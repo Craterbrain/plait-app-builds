@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "${1:?usage: connect.sh OUTDIR}"); WORK=${WORK:-$(mktemp -d)}
 mkdir -p "$OUT"
 UPSTREAM_URL=https://github.com/KDE/kdeconnect-android.git UPSTREAM_MAIN=master \
-PLAIT_URL=https://github.com/Craterbrain/kdeconnect-android.git PLAIT_BRANCH=plait "$HERE/rebase.sh" "$WORK"
+PLAIT_URL=https://github.com/Craterbrain/kdeconnect-android.git PLAIT_BRANCH="${PLAIT_BRANCH:-plait}" "$HERE/rebase.sh" "$WORK"
 . "$WORK/state.env"
 # Plait Design, next to the app: includeBuild("../plait-design")
 DESIGN_URL=${DESIGN_URL:-https://github.com/Craterbrain/plait-os-patches.git}

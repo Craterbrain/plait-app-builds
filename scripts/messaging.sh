@@ -7,7 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "${1:?usage: messaging.sh OUTDIR}"); WORK=${WORK:-$(mktemp -d)}
 mkdir -p "$OUT"
 UPSTREAM_URL=https://github.com/GrapheneOS/Messaging.git UPSTREAM_MAIN=main \
-PLAIT_URL=https://github.com/Craterbrain/Messaging.git PLAIT_BRANCH=plaitos "$HERE/rebase.sh" "$WORK"
+PLAIT_URL=https://github.com/Craterbrain/Messaging.git PLAIT_BRANCH="${PLAIT_BRANCH:-plaitos}" "$HERE/rebase.sh" "$WORK"
 . "$WORK/state.env"
 cd "$WORK/src"
 git submodule update -q --init --recursive --depth 1       # giflib and the vcard library
