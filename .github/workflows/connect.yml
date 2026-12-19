@@ -1,18 +1,17 @@
 name: Build Plait Connect
 
-# Rebases the Plait commits (Craterbrain/kdeconnect-android, branch plait) onto the newest KDE Connect (Android), builds the release APK
-# and publishes it as a release. If the commits stop applying, an issue is opened instead.
+# Builds the plait branch of Craterbrain/kdeconnect-android exactly as it is and publishes the APK as a release.
+# The fork follows KDE's tagged releases through the reviewed merge procedure in its docs/UPSTREAM-DIFF.md (Connect handles
+# pairing and encryption, so upstream changes are read before they are taken). A second job only watches for a newer
+# KDE release and opens an issue; it never changes the fork.
 on:
   schedule:
-    - cron: "57 5 * * 1"
+    - cron: "57 5 * * 1"        # Mondays
   workflow_dispatch:
     inputs:
-      upstream_ref:
-        description: "Upstream branch, tag or commit to rebase onto"
-        default: master
       plait_branch:
-        description: "Branch of the fork that holds the Plait commits (to build a candidate branch)"
-        default: ""
+        description: "Branch of the fork to build"
+        default: plait
       publish:
         description: "Publish a release when the build succeeds"
         type: boolean
@@ -20,7 +19,7 @@ on:
 
 permissions:
   contents: write               # releases
-  issues: write                 # report commits that no longer apply
+  issues: write                 # new KDE release notice
 
 concurrency:
   group: connect
@@ -30,8 +29,6 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      FORK_PUSH_TOKEN: ${{ secrets.FORK_PUSH_TOKEN }}   # optional, see the last step
     steps:
       - uses: actions/checkout@v5
 
@@ -52,34 +49,14 @@ jobs:
       - name: Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 
-      - name: Rebase the commits and build
-        id: build
+      - name: Build
         env:
-          UPSTREAM_REF: ${{ inputs.upstream_ref || 'master' }}
           WORK: ${{ runner.temp }}/work
           PLAIT_BRANCH: ${{ inputs.plait_branch || 'plait' }}
-        run: |
-          set +e
-          scripts/connect.sh "$RUNNER_TEMP/out"
-          code=$?
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          [ "$code" = 0 ] || [ "$code" = 10 ] || exit "$code"
-          exit 0
-
-      - name: Commits no longer apply
-        if: steps.build.outputs.code == '10'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          UPSTREAM_REF: ${{ inputs.upstream_ref || 'master' }}
-        run: |
-          title="Plait Connect: Plait commits no longer apply on upstream $UPSTREAM_REF"
-          body="The rebase failed (run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). Rebase the \`plait\` branch of Craterbrain/kdeconnect-android by hand and push it."
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number -q '.[0].number')
-          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
-          exit 1
+        run: scripts/connect.sh "$RUNNER_TEMP/out"
 
       - name: Publish the release
-        if: steps.build.outputs.code == '0' && (github.event_name == 'schedule' || inputs.publish)
+        if: github.event_name == 'schedule' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -88,25 +65,27 @@ jobs:
           tag="connect-${UP:0:7}-plait${PATCHES}-${PLAIT:0:7}"
           if gh release view "$tag" >/dev/null 2>&1; then echo "$tag already published"; exit 0; fi
           {
-            echo "Plait Connect: KDE Connect (Android) ${UP:0:12} with ${PATCHES} Plait commit(s) from Craterbrain/kdeconnect-android@${PLAIT:0:12}."
+            echo "Plait Connect: ${PATCHES} Plait commit(s) on KDE Connect (Android) ${UP:0:12}, from Craterbrain/kdeconnect-android@${PLAIT:0:12}."
             echo; echo '```'; cat "$out/BUILD-INFO.txt"; echo '```'
-            echo; echo "Check the file against \`SHA256SUMS\`. The APK is unsigned or debug-signed: the PlaitOS build signs it with its own key. Not an official release of KDE Connect (Android)."
+            echo; echo "Check the file against \`SHA256SUMS\`. The APK is unsigned or debug-signed: the PlaitOS build signs it with its own key. Not an official release of KDE Connect."
           } > "$RUNNER_TEMP/notes.md"
           (cd "$out" && tar czf patches.tar.gz patches)
           gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" \
-            "$out/PlaitConnect.apk" "$out/SHA256SUMS" "$out/BUILD-INFO.txt" "$out/patches.tar.gz" $(ls "$out"/LICENSE* "$out"/COPYING* 2>/dev/null)
+            "$out/PlaitConnect.apk" "$out/SHA256SUMS" "$out/BUILD-INFO.txt" "$out/patches.tar.gz" $(ls "$out"/COPYING* 2>/dev/null)
           { echo "### Published $tag"; echo '```'; cat "$out/SHA256SUMS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      # Optional: keep the fork's branch current. Needs a repository secret FORK_PUSH_TOKEN (a fine-grained token with
-      # Contents and Workflows write access to Craterbrain/kdeconnect-android), because the built-in token cannot push upstream's workflow changes.
-      # Without it, builds still work: they rebase on the fly.
-      - name: Update the Plait branch on the fork
-        if: steps.build.outputs.code == '0' && env.FORK_PUSH_TOKEN != '' && (github.event_name == 'schedule' || inputs.publish)
+  upstream-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Is there a newer KDE Connect release?
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          . "$RUNNER_TEMP/out/build.env"
-          cd "$RUNNER_TEMP/work/src"
-          auth=$(printf 'x-access-token:%s' "$FORK_PUSH_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          echo "Pushing ${REBASED:0:12} to Craterbrain/kdeconnect-android plait (was ${PLAIT:0:12})"
-          git -c "http.extraheader=AUTHORIZATION: basic $auth" push \
-            --force-with-lease="plait:$PLAIT" https://github.com/Craterbrain/kdeconnect-android.git build:plait
+          scripts/connect-upstream-check.sh "$RUNNER_TEMP/check.env"
+          . "$RUNNER_TEMP/check.env"
+          [ "$NEWER" = yes ] || exit 0
+          title="KDE Connect $LATEST is out (Plait Connect is on $BASETAG)"
+          body="KDE tagged $LATEST. $CHANGED files differ from $BASETAG. A trial merge into the plait branch conflicts in: ${CONFLICTS:-nothing}. Follow \"Merging the next upstream tag\" in docs/UPSTREAM-DIFF.md of Craterbrain/kdeconnect-android."
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

@@ -3,7 +3,7 @@
 #
 #   UPSTREAM_URL=... UPSTREAM_MAIN=main PLAIT_URL=... PLAIT_BRANCH=plaitos [UPSTREAM_REF=main] scripts/rebase.sh WORK
 #
-# Writes WORK/state.env (UP, PLAIT, BASE, N, REBASED) for the caller. The Plait commits are the ones upstream's main
+# NO_REBASE=1 checks the branch out as it is (UP is then its base). Writes WORK/state.env (UP, PLAIT, BASE, N, REBASED) for the caller. The Plait commits are the ones upstream's main
 # does not have. Exit codes: 0 done; 10 the commits no longer apply on that upstream commit (nothing is left checked out).
 set -euo pipefail
 : "${UPSTREAM_URL:?}" "${UPSTREAM_MAIN:?}" "${PLAIT_URL:?}" "${PLAIT_BRANCH:?}"
@@ -22,6 +22,10 @@ N=$(git rev-list --count "$BASE..$PLAIT")
 [ "$N" -gt 0 ] || { echo "no Plait commits on $PLAIT_BRANCH" >&2; exit 1; }
 echo "upstream $UPSTREAM_REF = ${UP:0:12}; Plait branch ${PLAIT:0:12} is $N commit(s) on ${BASE:0:12}"
 git checkout -q -b build "$PLAIT"
+if [ "${NO_REBASE:-0}" = 1 ]; then      # build the branch exactly as it is
+  printf 'UP=%s\nPLAIT=%s\nBASE=%s\nN=%s\nREBASED=%s\n' "$BASE" "$PLAIT" "$BASE" "$N" "$PLAIT" > "$WORK/state.env"
+  exit 0
+fi
 if ! git rebase -q --onto "$UP" "$BASE" build >/dev/null 2>&1; then
   echo "Rebase stopped on: $(git diff --name-only --diff-filter=U | tr '\n' ' ')" >&2
   git rebase --abort || true

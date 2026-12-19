@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Plait Connect: rebases the plait branch of Craterbrain/kdeconnect-android onto KDE Connect (Android) and builds the release APK.
+# Plait Connect: builds the plait branch of Craterbrain/kdeconnect-android exactly as it is (no rebase: the fork follows KDE's
+# tagged releases through the reviewed merge procedure in its docs/UPSTREAM-DIFF.md; see connect-upstream-check.sh).
 # The app links the shared Plait Design library by path (../plait-design), taken from the public PlaitOS export.
-#   UPSTREAM_REF=master scripts/connect.sh OUTDIR       (needs a JDK 21 and the Android SDK; ANDROID_HOME)
-# Exit code 10: the Plait commits no longer apply.
+#   scripts/connect.sh OUTDIR       (needs a JDK 21 and the Android SDK; ANDROID_HOME)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "${1:?usage: connect.sh OUTDIR}"); WORK=${WORK:-$(mktemp -d)}
 mkdir -p "$OUT"
 UPSTREAM_URL=https://github.com/KDE/kdeconnect-android.git UPSTREAM_MAIN=master \
-PLAIT_URL=https://github.com/Craterbrain/kdeconnect-android.git PLAIT_BRANCH="${PLAIT_BRANCH:-plait}" "$HERE/rebase.sh" "$WORK"
+PLAIT_URL=https://github.com/Craterbrain/kdeconnect-android.git PLAIT_BRANCH="${PLAIT_BRANCH:-plait}" NO_REBASE=1 "$HERE/rebase.sh" "$WORK"
 . "$WORK/state.env"
 # Plait Design, next to the app: includeBuild("../plait-design")
 DESIGN_URL=${DESIGN_URL:-https://github.com/Craterbrain/plait-os-patches.git}
@@ -29,10 +29,9 @@ cp "$APK" "$OUT/PlaitConnect.apk"
 mkdir -p "$OUT/patches"; git format-patch -q -N -o "$OUT/patches" "$UP..HEAD"
 "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$OUT/PlaitConnect.apk" | sed -n 's/^package: name=.\([^ ]*\). versionCode=.\([0-9]*\). versionName=.\([^ ]*\)..*/package \1 versionCode \2 versionName \3/p' > "$OUT/package.txt" || true
 {
-  echo "KDE Connect (Android) commit: $UP"
+  echo "KDE Connect (Android) base:   $UP ($(git describe --tags --always "$UP" 2>/dev/null))"
   echo "Plait branch:                 plait at $PLAIT (commits: $N, based on $BASE)"
-  echo "Rebased commit:               $REBASED"
-  echo "Plait Design from:            Craterbrain/plait-os-patches@$DESIGN_COMMIT"
+    echo "Plait Design from:            Craterbrain/plait-os-patches@$DESIGN_COMMIT"
   echo; cat "$OUT/package.txt"; echo; echo "Patches:"; git log --format='  %h %s' "$UP..HEAD"
 } > "$OUT/BUILD-INFO.txt"
 ( cd "$OUT" && sha256sum PlaitConnect.apk > SHA256SUMS && cat SHA256SUMS )

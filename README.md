@@ -12,8 +12,8 @@ their sources under their own licences (see each release).
 
 ## What the automation does
 
-Every Monday (and on demand, **Actions → Build … → Run workflow**, where you can pick any upstream branch, tag or
-commit), for each app:
+**Plait Messages**: every Monday (and on demand, **Actions → Build … → Run workflow**, where you can pick any upstream
+branch, tag or commit):
 
 1. Fetches upstream and the Plait branch of the fork.
 2. **Rebases the Plait commits onto upstream.** If they no longer apply, it opens an issue and stops.
@@ -21,6 +21,11 @@ commit), for each app:
 4. Publishes a release named `<app>-<upstream commit>-plait<commits>-<branch commit>` with the APK, `SHA256SUMS`,
    `BUILD-INFO.txt` (exactly which commits went in), the commits as `patches.tar.gz`, and the licence files.
    A build that was already published is skipped.
+
+**Plait Connect** is different on purpose. Connect handles pairing and encryption, so its fork follows KDE's *tagged
+releases* through the reviewed merge procedure in `docs/UPSTREAM-DIFF.md` of the fork, not `master`. The workflow builds the
+`plait` branch exactly as it is, and a second job opens an issue when KDE tags a newer release (with the number of changed
+files and the files a trial merge would conflict in). It never changes the fork.
 
 The APK is built unsigned or debug-signed: the PlaitOS build signs it with its own key. PlaitOS takes the APK from a
 release it has pinned by checksum; moving to a newer release is a deliberate change, not automatic.
