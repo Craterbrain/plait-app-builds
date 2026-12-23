@@ -19,13 +19,18 @@ git merge-base --is-ancestor "$base" "$target" || { echo "Target predates or div
 mapfile -t commits < <(git rev-list --reverse "$base..$tip")
 layers=(build style sheet media schedule version)
 subjects=('wire shared design' 'style upstream' 'add the attachment sheet' 'add GIF and sticker' 'schedule text messages' 'set the installable release version')
+# Local builds can carry the optional PlaitOS reply action after the published stack.
+if (( ${#commits[@]} == 7 )); then
+  layers+=(reply)
+  subjects+=('offer a return after the first notification reply')
+fi
 [[ ${#commits[@]} == ${#layers[@]} ]] || { echo "Unexpected stack length. Review the layer map." >&2; exit 1; }
 picks=()
 for i in "${!commits[@]}"; do
   subject=$(git show -s --format=%s "${commits[i]}")
   [[ $subject == "Plait: ${subjects[i]}"* ]] || { echo "Unexpected layer: $subject" >&2; exit 1; }
   case "$mode:${layers[i]}" in
-    style:sheet|style:media|style:schedule|sheet:media|sheet:schedule|no-media:media|no-schedule:schedule) continue ;;
+    style:reply|sheet:reply|style:sheet|style:media|style:schedule|sheet:media|sheet:schedule|no-media:media|no-schedule:schedule) continue ;;
   esac
   echo "${layers[i]}  $subject"
   picks+=("${commits[i]}")

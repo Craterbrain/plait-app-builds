@@ -58,7 +58,7 @@ The scripts and workflows here: 0BSD (`LICENSE`).
 
 ## Preview the Messages redesign locally
 
-The optional helper uses a sibling `plait-messaging` checkout (override with `MESSAGING_SRC`) and the six commits on the local `plaitos` branch. Configure `origin` for GrapheneOS/Messaging and `fork` for Craterbrain/Messaging. It does not fetch, publish or change the release branch. The weekly job continues to use the fork's published history.
+The optional helper uses a sibling `plait-messaging` checkout (override with `MESSAGING_SRC`) and the six original commits and optional seventh notification-reply commit on the local `plaitos` branch. Configure `origin` for GrapheneOS/Messaging and `fork` for Craterbrain/Messaging. It does not fetch, publish or change the release branch. The weekly job continues to use the fork's published history.
 
 ```sh
 git -C ../plait-messaging fetch origin main
@@ -76,8 +76,8 @@ Use a new directory for each comparison. All modes apply the design build setup,
 | `sheet` | Plait attachment sheet, camera, files, location and notes |
 | `no-media` | Sheet plus scheduling, without Plait GIF and sticker pickers or selfie capture |
 | `no-schedule` | Sheet plus Plait media, without the scheduled-send implementation |
-| `full` | All six commits |
+| `full` | All commits, including the reply action when present |
 
 When upstream adds equivalent functionality, compare the reduced variant with full. Check the actual feature, including older data and failure cases. For scheduling, account for queued messages, existing alarms, reboot and SIM selection. Adapt the existing Plait controls to the upstream action, then remove redundant code and resources. Check screenshots and tests before promotion.
 
-The script checks commit subjects and order before selecting layers. Check that your local branch is current. Use `PLAIT_STACK=fork/plaitos` after fetching the fork to preview the published stack instead. Keep follow-up changes in the relevant commit or update the layer map. Resolve conflicts inside the detached worktree and continue the cherry-pick there. Save wanted changes with `git switch -c NAME` in that worktree. Remove disposable clean previews with `git worktree remove PATH` from the Messaging checkout.
+The optional reply action also follows the no-media and no-schedule modes. It requires a PlaitOS notification launch that confirms a previous app. The script checks commit subjects and order before selecting layers. Check that your local branch is current. Use `PLAIT_STACK=fork/plaitos` after fetching the fork to preview the published stack instead. Keep follow-up changes in the relevant commit or update the layer map. Resolve conflicts inside the detached worktree and continue the cherry-pick there. Save wanted changes with `git switch -c NAME` in that worktree. Remove disposable clean previews with `git worktree remove PATH` from the Messaging checkout.
